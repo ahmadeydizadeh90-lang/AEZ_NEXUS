@@ -12,37 +12,42 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout AEZ NEXUS and upstream source
+      - name: Checkout AEZ NEXUS
+        uses: actions/checkout@v4
+      - name: Checkout Operit source
         uses: actions/checkout@v4
         with:
+          repository: AAswordman/Operit
+          ref: main
+          path: operit
           submodules: recursive
-      - name: Set up Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.13'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018'
       - name: Apply AEZ app label
-        working-directory: upstream/orion
+        working-directory: operit
         run: |
           FILE="app/src/main/res/values/strings.xml"
           if [ -f "$FILE" ]; then
             sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">AEZ NEXUS</string>|' "$FILE"
           fi
       - name: Build debug APK
-        working-directory: upstream/orion
+        working-directory: operit
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AEZ-NEXUS-debug
-          path: upstream/orion/app/build/outputs/apk/debug/*.apk
+          name: AEZ-NEXUS-operit-debug
+          path: operit/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
