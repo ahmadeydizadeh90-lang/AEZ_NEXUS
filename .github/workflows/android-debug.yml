@@ -16,6 +16,8 @@ env:
   ANDROID_API_LEVEL: '26'
   RUST_VERSION: '1.88.0'
   MANUAL_DEPS_DIR: manual-deps
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
 jobs:
   build:
@@ -45,8 +47,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
       - name: Install Android SDK, NDK and CMake
         run: |
           set -euo pipefail
