@@ -6,36 +6,25 @@
 
 <h3 align="center">YOUR AI. YOUR DEVICE. YOUR RULES.</h3>
 
-AEZ NEXUS is an AEZ-branded Android assistant built around the open-source Orion Android agent.
+AEZ NEXUS is an AEZ-branded Android personal-agent project based on the open-source Operit Android agent.
 
 ## Identity
 - **Primary palette:** AEZ red (#ED1725) and deep black (#050505)
 - **Project mark:** [assets/nexus-mark.svg](assets/nexus-mark.svg)
-- **App name:** AEZ NEXUS
+- **Intended app name:** AEZ NEXUS
 
-## Source
-The upstream Orion project is linked as a Git submodule at `upstream/orion`, pinned to commit `812fc9543cce1fcd347172705e9bf122e0b2465c`.
+## Upstream source
+- Project: https://github.com/AAswordman/Operit
+- This repository's GitHub Actions workflow checks out the upstream Operit source at build time.
+- Upstream source and its license/notices are retained in the upstream repository. Review its current license and third-party notices before redistributing modified binaries.
 
-Clone with source:
-```bash
-git clone --recurse-submodules https://github.com/ahmadeydizadeh90-lang/AEZ_NEXUS.git
-```
+## Build status and scope
+The Android workflow builds a debug APK from Operit's current `main` branch and changes the visible application label to **AEZ NEXUS**. This is an initial integration build, not a completed personal-agent rebrand.
 
-## Current upstream capabilities (subject to device testing)
-- Local GGUF model inference through llama.cpp
-- Android Accessibility-based app interaction, requiring the user to enable the service
-- Screen understanding and multi-step task orchestration
-- Local memory and voice input/output
-- Model download and management
+The following work remains before a release: app icon and in-app visual identity, package/application ID decision, Persian localization, personal-agent defaults and memory setup, device testing, dependency/license review, and release signing. No release-ready status is claimed.
 
-## Android build
-A GitHub Actions workflow builds a debug APK from the pinned upstream source and uploads it as an artifact: **Actions → AEZ NEXUS Android Build → Artifacts**.
+## Device target
+Poco X3 Pro, Android 12, 6 GB RAM. Model speed, thermal behavior, automation reliability, and memory use must be validated on the physical device.
 
-The workflow currently changes the visible app label to **AEZ NEXUS**. The full in-app visual rebrand, launcher icon replacement, package ID change, and release signing are still pending. No APK is claimed until the workflow succeeds.
-
-## Initial device target
-Poco X3 Pro, Android 12, 6 GB RAM. Real-world model speed, thermal behavior, and memory use need on-device validation.
-
-## Upstream and license
-- Upstream: https://github.com/KurianTonyAloor/orion
-- Upstream project declares **Apache License 2.0**. Its original license and notices must be retained with the source.
+## Safety and permissions
+Accessibility, screen interaction, file access, microphone, and other system capabilities must be enabled by the device owner through Android's permission settings. Keep sensitive actions behind explicit user approval.
