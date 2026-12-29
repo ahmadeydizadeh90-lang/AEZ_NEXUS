@@ -8,9 +8,19 @@ on:
 permissions:
   contents: read
 
+env:
+  JAVA_VERSION: '21'
+  NODE_VERSION: '22'
+  ANDROID_NDK_VERSION: '25.1.8937393'
+  ANDROID_CMAKE_VERSION: '3.22.1'
+  ANDROID_API_LEVEL: '26'
+  RUST_VERSION: '1.88.0'
+  MANUAL_DEPS_DIR: manual-deps
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
       - name: Checkout AEZ NEXUS
         uses: actions/checkout@v4
@@ -21,33 +31,81 @@ jobs:
           ref: main
           path: operit
           submodules: recursive
-      - name: Set up Java 21
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          cache: gradle
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          gradle-version: '8.13'
+          node-version: '22'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018'
-      - name: Apply AEZ app label
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;$ANDROID_NDK_VERSION" "cmake;$ANDROID_CMAKE_VERSION"
+      - name: Download Android dependency archives
+        working-directory: operit
+        run: bash ci/script/download_android_dependencies.sh full "$GITHUB_WORKSPACE/$MANUAL_DEPS_DIR"
+      - name: Prepare Android dependencies
+        working-directory: operit
+        run: python3 ci/script/prepare_android_dependencies.py --profile full --archives "$GITHUB_WORKSPACE/$MANUAL_DEPS_DIR" --repository "$GITHUB_WORKSPACE/operit"
+      - name: Build native ripgrep
+        working-directory: operit
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup target add --toolchain "$RUST_VERSION" aarch64-linux-android
+          cargo "+$RUST_VERSION" build --manifest-path tools/native_ripgrep/Cargo.toml --release --target aarch64-linux-android --locked
+          install -Dm755 tools/native_ripgrep/target/aarch64-linux-android/release/liboperit_ripgrep.so app/src/main/jniLibs/arm64-v8a/liboperit_ripgrep.so
+          test -s app/src/main/jniLibs/arm64-v8a/liboperit_ripgrep.so
+      - name: Install JavaScript dependencies
         working-directory: operit
         run: |
-          FILE="app/src/main/res/values/strings.xml"
-          if [ -f "$FILE" ]; then
-            sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">AEZ NEXUS</string>|' "$FILE"
-          fi
+          npm install -g pnpm@10.34.5
+          npm ci --no-audit --no-fund
+          npm --prefix web-chat ci --no-audit --no-fund
+          npm --prefix annual-report ci --no-audit --no-fund
+      - name: Build web assets and bundled packages
+        working-directory: operit
+        run: |
+          npm run build:webchat
+          npm run build:annualreport
+          npm run build:examples:github
+          python3 tools/example_packages/sync_example_packages.py --no-hot-reload
+      - name: Apply AEZ NEXUS identity
+        working-directory: operit
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/src/main/res/values/strings.xml")
+          if p.exists():
+              s = p.read_text(encoding="utf-8")
+              s, n = re.subn(r'<string name="app_name">.*?</string>', '<string name="app_name">AEZ NEXUS</string>', s, count=1)
+              if n:
+                  p.write_text(s, encoding="utf-8")
+          PY
+      - name: Configure Android SDK
+        working-directory: operit
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Build debug APK
         working-directory: operit
-        run: gradle --no-daemon assembleDebug
+        run: chmod +x ./gradlew && ./gradlew assembleDebug --stacktrace --no-daemon
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AEZ-NEXUS-operit-debug
-          path: operit/app/build/outputs/apk/debug/*.apk
+          name: AEZ-NEXUS-debug-apk
+          path: operit/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
